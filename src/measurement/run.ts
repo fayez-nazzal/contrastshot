@@ -1,10 +1,6 @@
 import { extract } from "../occlusion/extract";
-import { contrastRatio } from "../contrast/ratio";
-import { hexToRgb } from "../contrast/color";
 import type { Rgb } from "../contrast/color";
 import type { ElementMeasurement, ElementProbe, MeasureOptions, MeasureResult } from "./probe";
-import type { DomCheck } from "./probe";
-import type { PairMeasurement } from "../occlusion/samples";
 
 const measureElement = async (probe: ElementProbe, selector: string, options: MeasureOptions, bgOverride: Rgb | null): Promise<ElementMeasurement> => {
   const result: ElementMeasurement = {
@@ -16,6 +12,7 @@ const measureElement = async (probe: ElementProbe, selector: string, options: Me
     dom: null,
     visibleShot: null,
     mask: null,
+    maskSource: null,
     element: null,
   };
   const located = await probe.locate(selector);
@@ -41,6 +38,7 @@ const measureElement = async (probe: ElementProbe, selector: string, options: Me
   result.dom = dom;
   result.visibleShot = shot.visible;
   result.mask = extraction.mask;
+  result.maskSource = extraction.maskSource;
   result.element = identity;
   return result;
 };
@@ -87,22 +85,4 @@ export const run = async (probe: ElementProbe, options: MeasureOptions): Promise
     await probe.close();
   }
   return result;
-};
-
-export const ratioAgreement = (pixelRatio: number, domRatio: number | null): boolean | null => {
-  let agreement: boolean | null = null;
-  if (domRatio !== null) {
-    const tolerance = Math.max(0.3, pixelRatio * 0.1);
-    agreement = Math.abs(pixelRatio - domRatio) <= tolerance;
-  }
-  return agreement;
-};
-
-export const crossCheck = (pixel: PairMeasurement, dom: DomCheck): { engineDom: number | null; agree: boolean | null } => {
-  let engineDom: number | null = null;
-  if (!dom.unreliable && dom.fg && dom.bg) {
-    engineDom = contrastRatio(hexToRgb(dom.fg), hexToRgb(dom.bg));
-  }
-  const agree = ratioAgreement(pixel.dominantRatio, engineDom);
-  return { engineDom, agree };
 };

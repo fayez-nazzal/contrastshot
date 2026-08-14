@@ -6,13 +6,14 @@ import type { Rgb } from "../contrast/color";
 
 export type ForegroundExtraction = {
   mask: Uint8Array;
+  maskSource: "raw" | "eroded";
   pixel: PairMeasurement | null;
 };
 
 export const extract = (visible: Bitmap, hidden: Bitmap, bgOverride?: Rgb): ForegroundExtraction => {
   const rawMask = diffMask(visible, hidden);
   const eroded = erodeMask(rawMask, visible.width, visible.height);
-  const mask = pickMask(rawMask, eroded);
-  const pixel = measurePairs(visible, hidden, mask, bgOverride);
-  return { mask, pixel };
+  const choice = pickMask(rawMask, eroded);
+  const pixel = measurePairs(visible, hidden, choice.mask, bgOverride);
+  return { mask: choice.mask, maskSource: choice.source, pixel };
 };

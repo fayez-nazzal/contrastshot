@@ -52,6 +52,7 @@ export type ElementMeasurement = {
   dom: DomCheck | null;
   visibleShot: Bitmap | null;
   mask: Uint8Array | null;
+  maskSource: "raw" | "eroded" | null;
   element: ElementIdentity | null;
 };
 

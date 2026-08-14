@@ -66,6 +66,8 @@ export const parse = (argv: string[]): Request | UsageError => {
       timeout: { type: "string", default: String(DEFAULT_TIMEOUT_MS) },
       scale: { type: "string", default: String(DEFAULT_SCALE) },
       shot: { type: "string" },
+      bg: { type: "string" },
+      json: { type: "boolean", default: false },
       headed: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -106,6 +108,8 @@ export const parse = (argv: string[]): Request | UsageError => {
       timeout: timeout as number,
       scale: scale as number,
       shot: values.shot,
+      bg: values.bg,
+      json: values.json as boolean,
       headed: values.headed as boolean,
       help: values.help as boolean,
     };

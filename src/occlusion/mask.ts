@@ -39,14 +39,19 @@ export const erodeMask = (mask: Uint8Array, width: number, height: number): Uint
 
 const MIN_ERODED_SAMPLES = 30;
 
-export const pickMask = (raw: Uint8Array, eroded: Uint8Array): Uint8Array => {
+export type MaskChoice = {
+  mask: Uint8Array;
+  source: "raw" | "eroded";
+};
+
+export const pickMask = (raw: Uint8Array, eroded: Uint8Array): MaskChoice => {
   let count = 0;
   for (let index = 0; index < eroded.length; index++) {
     count += eroded[index];
   }
-  let picked = eroded;
+  let choice: MaskChoice = { mask: eroded, source: "eroded" };
   if (count < MIN_ERODED_SAMPLES) {
-    picked = raw;
+    choice = { mask: raw, source: "raw" };
   }
-  return picked;
+  return choice;
 };

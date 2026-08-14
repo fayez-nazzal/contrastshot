@@ -37,7 +37,7 @@ const buildMeasuredReport = (entry: ElementMeasurement, threshold: number): { re
   });
   const dominant = Math.round(pixel.dominantRatio * 100) / 100;
   const worst = Math.round(pixel.worstRatio * 100) / 100;
-  const elementVerdict = verdict(dominant, threshold, elementTrust);
+  const elementVerdict = verdict({ dominant, worst }, threshold, elementTrust);
   const report: ElementReport = {
     selector: entry.selector,
     status: entry.status,

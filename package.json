@@ -1,6 +1,6 @@
 {
   "name": "contrastshot",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Measure the real rendered contrast ratio of an element against its true visual backdrop.",
   "type": "module",
   "bin": {
@@ -14,6 +14,7 @@
     "start": "bun run src/cli.ts",
     "build": "bun build --compile --external chromium-bidi ./src/cli.ts --outfile bin/contrastshot",
     "test": "bun test",
+    "prepublishOnly": "bun run build",
     "test:browser": "bun test ./tests-browser/pipeline.browser.ts"
   },
   "dependencies": {

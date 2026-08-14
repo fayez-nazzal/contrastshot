@@ -17,9 +17,9 @@ import { statusToExitCode } from "./result/exit-codes";
 import type { Status } from "./result/exit-codes";
 
 const TOOL = "contrastshot";
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 
-const HELP = `contrastshot 0.1.0 — measure the real rendered contrast of elements
+const HELP = `contrastshot 0.1.1 — measure the real rendered contrast of elements
 
 USAGE
   contrastshot <url> --selector "<css>" [--selector "<css>"]... [options]

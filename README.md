@@ -108,8 +108,11 @@ exit code `2` naming the offending flag and value, never a silent `NaN`.
 
 ## Exit codes
 
-- `0` every element passes and every measurement is trusted.
-- `1` an element fails.
+- `0` every element passes and every measurement is trusted. An element passes only when both
+  `ratio.dominant` and `ratio.worst` are at or above the threshold.
+- `1` an element fails. A high `ratio.dominant` does not rescue a `ratio.worst` below the
+  threshold, so text that is readable over most of its backdrop and unreadable over the rest
+  still fails.
 - `2` a flag was missing or invalid.
 - `3` an element was measured but not trusted. The pixel and DOM engines disagreed, the mask fell
   back to the unfiltered raw diff, the target was ambiguous, or the foreground was a raster image.
@@ -130,7 +133,7 @@ against a local fixture, trimmed for length.
 ```json
 {
   "tool": "contrastshot",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "schema": 1,
   "status": "pass",
   "exitCode": 0,
@@ -183,7 +186,9 @@ Field notes.
 
 - `reason` is `null` on a pass. Otherwise it carries a `code`, a `message` and a `subject`.
 - `artifacts` is empty unless `--shot` was given.
-- `ratio.dominant` is the ratio of the most common color pair. `ratio.worst` is the worst pair.
+- `ratio.dominant` is the ratio of the most common color pair. `ratio.worst` is the 5th
+  percentile of every sampled pair, so a few stray edge pixels do not set it.
+- `pass` is `true` only when `ratio.dominant` and `ratio.worst` both meet the threshold.
 - `trusted` is `false` when the measurement cannot be relied on. `trustReason` says why.
 
 ## Design notes

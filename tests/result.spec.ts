@@ -5,6 +5,8 @@ import { buildEnvelope } from "../src/result/envelope";
 import type { Provenance } from "../src/result/envelope";
 import { render } from "../src/result/render";
 import { emit } from "../src/result/emit";
+import { buildReport } from "../src/result/report";
+import type { ElementMeasurement } from "../src/measurement/probe";
 
 describe("statusToExitCode", () => {
   const table: Array<[Status, number]> = [
@@ -77,5 +79,27 @@ describe("emit", () => {
     expect(outLines).toHaveLength(1);
     expect(errLines).toHaveLength(1);
     expect(errLines[0]).toContain("contrast below threshold");
+  });
+});
+
+const gradientElement: ElementMeasurement = {
+  selector: ".cta",
+  status: "measured",
+  detail: "",
+  target: "text",
+  pixel: { dominantFg: "#666666", dominantBg: "#ffffff", dominantRatio: 5.74, worstRatio: 2.99, sampleCount: 68593 },
+  dom: { fgRaw: null, layers: [], sawImage: false, unreliable: true, reason: null },
+  visibleShot: null,
+  mask: null,
+  maskSource: "eroded",
+  element: null,
+};
+
+describe("buildReport gates the overall status on the worst ratio", () => {
+  it("the gradient fixture with worst 2.99 against 4.5 fails", () => {
+    const built = buildReport([gradientElement], 4.5);
+    expect(built.elementReports[0].ratio).toEqual({ dominant: 5.74, worst: 2.99 });
+    expect(built.elementReports[0].pass).toBe(false);
+    expect(built.overallStatus).toBe("fail");
   });
 });

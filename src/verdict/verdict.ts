@@ -8,8 +8,13 @@ export type Verdict = {
   status: Status;
 };
 
-export const verdict = (dominantRatio: number, threshold: number, elementTrust: Trust): Verdict => {
-  const pass = dominantRatio >= threshold;
+export type MeasuredRatio = {
+  dominant: number;
+  worst: number;
+};
+
+export const verdict = (ratio: MeasuredRatio, threshold: number, elementTrust: Trust): Verdict => {
+  const pass = ratio.dominant >= threshold && ratio.worst >= threshold;
   let status: Status = "fail";
   if (!elementTrust.trusted) {
     status = "untrusted";

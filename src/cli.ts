@@ -4,7 +4,9 @@ import { parseArgs } from "node:util";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { crossCheck, measure } from "./measure";
-import { writeEvidence } from "./evidence";
+import { evidencePaths } from "./evidence/paths";
+import { tint } from "./evidence/tint";
+import { fsArtifactWriter } from "./evidence/write";
 import { thresholdForRule } from "./contrast/threshold";
 
 const HELP = `contrastshot 0.1.0 — measure the real rendered contrast of elements
@@ -87,13 +89,15 @@ const main = async () => {
 
   if (values.help) {
     console.log(HELP);
-    process.exit(0);
+    process.exitCode = 0;
+    return;
   }
   const url = positionals[0];
   const selectors = values.selector as string[] | undefined;
   if (!url || !selectors || selectors.length === 0) {
     console.error("contrastshot: <url> and at least one --selector are required, see --help");
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
 
   let threshold = thresholdForRule(values.rule);
@@ -123,13 +127,16 @@ const main = async () => {
 
   if ("auth-rejected" === result.status) {
     console.error(`contrastshot: ${result.detail}`);
-    process.exit(3);
+    process.exitCode = 3;
+    return;
   }
   if ("measured" !== result.status) {
     console.error(`contrastshot: ${result.detail}`);
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
 
+  const writer = fsArtifactWriter();
   const elementReports = [];
   let anyFail = false;
   let anyUnmeasured = false;
@@ -156,11 +163,9 @@ const main = async () => {
     }
     let shotPath: string | null = null;
     if (values.shot && entry.visibleShot && entry.mask) {
-      shotPath = resolve(expandHome(values.shot));
-      if (index > 1) {
-        shotPath = shotPath.replace(/\.png$/, `-${index}.png`);
-      }
-      writeEvidence(shotPath, entry.visibleShot, entry.mask);
+      const paths = evidencePaths(resolve(expandHome(values.shot)), index);
+      shotPath = paths.pngPath;
+      await writer.write(paths.pngPath, tint(entry.visibleShot, entry.mask));
     }
     let domRounded: number | null = null;
     if (engineDom !== null) {
@@ -199,8 +204,8 @@ const main = async () => {
   };
 
   if (values.shot) {
-    const sidecar = resolve(expandHome(values.shot)).replace(/\.png$/, ".json");
-    await Bun.write(sidecar, JSON.stringify(report, null, 2));
+    const sidecar = evidencePaths(resolve(expandHome(values.shot)), 1).sidecarPath;
+    await writer.write(sidecar, Buffer.from(JSON.stringify(report, null, 2)));
   }
   if (values.json) {
     console.log(JSON.stringify(report, null, 2));
@@ -227,7 +232,7 @@ const main = async () => {
   } else if (anyUnmeasured) {
     exitCode = 2;
   }
-  process.exit(exitCode);
+  process.exitCode = exitCode;
 };
 
 await main();

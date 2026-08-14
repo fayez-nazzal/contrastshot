@@ -1,7 +1,7 @@
 import type { Locator } from "playwright";
-import type { DomCheck } from "../measurement/probe";
+import type { RawDomColors } from "../measurement/probe";
 
-export const domCheck = async (locator: Locator, target: string): Promise<DomCheck> => {
+export const domColors = async (locator: Locator, target: string): Promise<RawDomColors> => {
   return await locator.evaluate(
     (node, mode) => {
       const parseColor = (raw: string): { r: number; g: number; b: number; a: number } | null => {
@@ -29,20 +29,8 @@ export const domCheck = async (locator: Locator, target: string): Promise<DomChe
         }
         return parsed;
       };
-      const toHexLocal = (color: { r: number; g: number; b: number }): string => {
-        const part = (value: number) => {
-          return Math.round(value).toString(16).padStart(2, "0");
-        };
-        return `#${part(color.r)}${part(color.g)}${part(color.b)}`;
-      };
       const element = node as HTMLElement;
-      const result: {
-        fg: string | null;
-        bg: string | null;
-        ratio: number | null;
-        unreliable: boolean;
-        reason: string | null;
-      } = { fg: null, bg: null, ratio: null, unreliable: false, reason: null };
+      const result: RawDomColors = { fgRaw: null, layers: [], sawImage: false, unreliable: false, reason: null };
       const style = getComputedStyle(element);
       let fgRaw = style.color;
       if ("icon" === mode) {
@@ -101,7 +89,7 @@ export const domCheck = async (locator: Locator, target: string): Promise<DomChe
             picked = scopeStyle.color;
           }
         }
-        fgRaw = picked;
+        fgRaw = picked || "";
       } else if ("border" === mode) {
         fgRaw = style.borderTopColor;
       }
@@ -111,62 +99,27 @@ export const domCheck = async (locator: Locator, target: string): Promise<DomChe
         result.reason = `unparseable foreground ${fgRaw}`;
         return result;
       }
-      const layers: Array<{ r: number; g: number; b: number; a: number }> = [];
+      result.fgRaw = fgParsed;
       let cursor: HTMLElement | null = element;
-      let sawImage = false;
       let opaque = false;
       while (cursor && !opaque) {
         const cursorStyle = getComputedStyle(cursor);
         if ("none" !== cursorStyle.backgroundImage) {
-          sawImage = true;
+          result.sawImage = true;
         }
         const bg = parseColor(cursorStyle.backgroundColor);
         if (bg && bg.a > 0) {
-          layers.push(bg);
+          result.layers.push(bg);
           if (1 === bg.a) {
             opaque = true;
           }
         }
         cursor = cursor.parentElement;
       }
-      let composed = { r: 255, g: 255, b: 255 };
-      for (let index = layers.length - 1; index >= 0; index--) {
-        const layer = layers[index];
-        composed = {
-          r: layer.r * layer.a + composed.r * (1 - layer.a),
-          g: layer.g * layer.a + composed.g * (1 - layer.a),
-          b: layer.b * layer.a + composed.b * (1 - layer.a),
-        };
-      }
-      if (sawImage) {
+      if (result.sawImage) {
         result.unreliable = true;
         result.reason = "background-image in ancestor chain";
       }
-      const luminance = (color: { r: number; g: number; b: number }): number => {
-        const linear = (value: number) => {
-          const scaled = value / 255;
-          let channel: number;
-          if (scaled <= 0.04045) {
-            channel = scaled / 12.92;
-          } else {
-            channel = Math.pow((scaled + 0.055) / 1.055, 2.4);
-          }
-          return channel;
-        };
-        return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b);
-      };
-      const fgOnBg = {
-        r: fgParsed.r * fgParsed.a + composed.r * (1 - fgParsed.a),
-        g: fgParsed.g * fgParsed.a + composed.g * (1 - fgParsed.a),
-        b: fgParsed.b * fgParsed.a + composed.b * (1 - fgParsed.a),
-      };
-      const lumFg = luminance(fgOnBg);
-      const lumBg = luminance(composed);
-      const lighter = Math.max(lumFg, lumBg);
-      const darker = Math.min(lumFg, lumBg);
-      result.fg = toHexLocal(fgOnBg);
-      result.bg = toHexLocal(composed);
-      result.ratio = (lighter + 0.05) / (darker + 0.05);
       return result;
     },
     target,

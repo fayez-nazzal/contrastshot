@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { contrastRatio, relativeLuminance } from "../src/contrast/ratio";
 import { thresholdForRule } from "../src/contrast/threshold";
-import { hexToRgb, toHex } from "../src/contrast/color";
+import { compositeLayers, compositeOver, hexToRgb, toHex } from "../src/contrast/color";
 
 describe("contrastRatio", () => {
   it("black on white is 21", () => {
@@ -58,5 +58,17 @@ describe("thresholdForRule", () => {
 describe("toHex", () => {
   it("round trips", () => {
     expect(toHex(hexToRgb("#919eba"))).toBe("#919eba");
+  });
+});
+
+describe("alpha compositing", () => {
+  it("composites an opaque layer straight through", () => {
+    const composed = compositeLayers([{ r: 10, g: 20, b: 30, a: 1 }]);
+    expect(composed).toEqual({ r: 10, g: 20, b: 30 });
+  });
+
+  it("composites a translucent foreground over its background", () => {
+    const onWhite = compositeOver({ r: 0, g: 0, b: 0, a: 0.5 }, { r: 255, g: 255, b: 255 });
+    expect(onWhite.r).toBeCloseTo(127.5, 1);
   });
 });

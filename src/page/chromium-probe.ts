@@ -5,8 +5,8 @@ import type { Bitmap } from "../occlusion/bitmap";
 import { dominantColor } from "../occlusion/samples";
 import { withState } from "./element-state";
 import { applyTransparency, restoreTransparency } from "./occlude";
-import { domCheck } from "./dom-colors";
-import type { DomCheck, ElementIdentity, ElementProbe, LocateOutcome, MeasureOptions, OpenOutcome, ProbeElement } from "../measurement/probe";
+import { domColors } from "./dom-colors";
+import type { ElementIdentity, ElementProbe, LocateOutcome, MeasureOptions, OpenOutcome, ProbeElement, RawDomColors } from "../measurement/probe";
 
 const FREEZE_STYLE = `*, *::before, *::after {
   animation-duration: 0.001s !important;
@@ -197,8 +197,8 @@ export const chromiumProbe = (): ElementProbe => {
     return sampled;
   };
 
-  const readColors = async (element: ProbeElement, target: string): Promise<DomCheck> => {
-    return await domCheck(element as Locator, target);
+  const readColors = async (element: ProbeElement, target: string): Promise<RawDomColors> => {
+    return await domColors(element as Locator, target);
   };
 
   const identify = async (element: ProbeElement): Promise<ElementIdentity> => {

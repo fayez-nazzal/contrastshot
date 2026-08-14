@@ -64,7 +64,7 @@ const makeFakeProbe = (overrides: Partial<ElementProbe> = {}): ElementProbe => {
       return null;
     },
     readColors: async () => {
-      return { fg: null, bg: null, ratio: null, unreliable: false, reason: null };
+      return { fgRaw: null, layers: [], sawImage: false, unreliable: false, reason: null };
     },
     identify: async () => {
       return { outerHtml: "<a>cta</a>", role: "a", name: "cta", box: { x: 0, y: 0, width: 10, height: 10 }, finalUrl: "http://example.test" };

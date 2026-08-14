@@ -1,7 +1,7 @@
 import { contrastRatio } from "../contrast/ratio";
-import { hexToRgb } from "../contrast/color";
+import { compositeLayers, compositeOver } from "../contrast/color";
 import type { PairMeasurement } from "../occlusion/samples";
-import type { DomCheck } from "../measurement/probe";
+import type { RawDomColors } from "../measurement/probe";
 
 export type TrustReason = "engine-disagreement" | "unstable-pixels" | "raw-mask-fallback" | "ambiguous-target" | "raster-foreground";
 
@@ -45,10 +45,12 @@ export const ratioAgreement = (pixelRatio: number, domRatio: number | null): boo
   return agreement;
 };
 
-export const crossCheck = (pixel: PairMeasurement, dom: DomCheck): { engineDom: number | null; agree: boolean | null } => {
+export const crossCheck = (pixel: PairMeasurement, dom: RawDomColors): { engineDom: number | null; agree: boolean | null } => {
   let engineDom: number | null = null;
-  if (!dom.unreliable && dom.fg && dom.bg) {
-    engineDom = contrastRatio(hexToRgb(dom.fg), hexToRgb(dom.bg));
+  if (!dom.unreliable && dom.fgRaw) {
+    const composedBg = compositeLayers(dom.layers);
+    const fgOnBg = compositeOver(dom.fgRaw, composedBg);
+    engineDom = contrastRatio(fgOnBg, composedBg);
   }
   const agree = ratioAgreement(pixel.dominantRatio, engineDom);
   return { engineDom, agree };

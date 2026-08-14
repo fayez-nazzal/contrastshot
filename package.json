@@ -1,0 +1,24 @@
+{
+  "name": "contrastshot",
+  "version": "0.1.0",
+  "description": "Measure the real rendered contrast ratio of an element against its true visual backdrop.",
+  "type": "module",
+  "bin": {
+    "contrastshot": "src/cli.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "start": "bun run src/cli.ts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "playwright": "^1.61.0",
+    "pngjs": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/pngjs": "^6.0.5"
+  }
+}

@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { PNG } from "pngjs";
-import type { Bitmap } from "./diff";
+import type { Bitmap } from "./occlusion/bitmap";
 
 const TINT = { r: 255, g: 0, b: 200 };
 const TINT_STRENGTH = 0.55;

@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { crossCheck, measure } from "./measure";
 import { writeEvidence } from "./evidence";
-import { thresholdForRule } from "./wcag";
+import { thresholdForRule } from "./contrast/threshold";
 
 const HELP = `contrastshot 0.1.0 — measure the real rendered contrast of elements
 

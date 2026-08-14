@@ -1,10 +1,13 @@
-import { PNG } from "pngjs";
 import { chromium } from "playwright";
 import type { Browser, Locator, Page } from "playwright";
-import { diffMask, dominantColor, erodeMask, hexToRgb, measurePairs, pickMask } from "./diff";
-import type { Bitmap, PairMeasurement } from "./diff";
-import { contrastRatio, toHex } from "./wcag";
-import type { Rgb } from "./wcag";
+import { diffMask, erodeMask, pickMask } from "./occlusion/mask";
+import { dominantColor, measurePairs } from "./occlusion/samples";
+import type { PairMeasurement } from "./occlusion/samples";
+import { decodeShot } from "./occlusion/bitmap";
+import type { Bitmap } from "./occlusion/bitmap";
+import { contrastRatio } from "./contrast/ratio";
+import { hexToRgb, toHex } from "./contrast/color";
+import type { Rgb } from "./contrast/color";
 
 export type MeasureOptions = {
   url: string;
@@ -72,15 +75,6 @@ const launchBrowser = async (headed: boolean): Promise<Browser> => {
     browser = await chromium.launch({ headless: !headed });
   }
   return browser;
-};
-
-const decodeShot = (buffer: Buffer): Bitmap => {
-  const png = PNG.sync.read(buffer);
-  return {
-    width: png.width,
-    height: png.height,
-    data: new Uint8Array(png.data),
-  };
 };
 
 const settleFrames = async (page: Page) => {

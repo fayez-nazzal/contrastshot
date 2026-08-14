@@ -3,7 +3,8 @@
 import { parseArgs } from "node:util";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { crossCheck, measure } from "./measure";
+import { crossCheck, run } from "./measurement/run";
+import { chromiumProbe } from "./page/chromium-probe";
 import { evidencePaths } from "./evidence/paths";
 import { tint } from "./evidence/tint";
 import { fsArtifactWriter } from "./evidence/write";
@@ -110,7 +111,7 @@ const main = async () => {
     cookies = resolve(expandHome(values.cookies));
   }
 
-  const result = await measure({
+  const result = await run(chromiumProbe(), {
     url,
     selectors,
     bgSelector: values.bg,

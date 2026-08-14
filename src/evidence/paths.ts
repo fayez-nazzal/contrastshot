@@ -3,7 +3,7 @@ export type EvidencePaths = {
   sidecarPath: string;
 };
 
-const stripPngExtension = (shot: string): string => {
+export const stripPngExtension = (shot: string): string => {
   let base = shot;
   if (/\.png$/i.test(shot)) {
     base = shot.slice(0, -4);

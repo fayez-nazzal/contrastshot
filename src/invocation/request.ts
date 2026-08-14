@@ -11,10 +11,11 @@ export const DEFAULT_TARGET: TargetMode = "auto";
 export const DEFAULT_WAIT: WaitMode = "load";
 export const DEFAULT_DELAY_MS = 0;
 export const DEFAULT_TIMEOUT_MS = 30000;
+export const DEFAULT_ELEMENT_TIMEOUT_MS = 10000;
 export const DEFAULT_SCALE = 2;
 
 export type Request = {
-  url: string;
+  urls: string[];
   selectors: string[];
   target: TargetMode;
   state: StateMode | undefined;
@@ -25,6 +26,7 @@ export type Request = {
   wait: WaitMode;
   delay: number;
   timeout: number;
+  elementTimeout: number;
   scale: number;
   shot: string | undefined;
   headed: boolean;

@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import {
   DEFAULT_DELAY_MS,
+  DEFAULT_ELEMENT_TIMEOUT_MS,
   DEFAULT_SCALE,
   DEFAULT_TARGET,
   DEFAULT_TIMEOUT_MS,
@@ -64,6 +65,8 @@ export const parse = (argv: string[]): Request | UsageError => {
       wait: { type: "string", default: DEFAULT_WAIT },
       delay: { type: "string", default: String(DEFAULT_DELAY_MS) },
       timeout: { type: "string", default: String(DEFAULT_TIMEOUT_MS) },
+      "element-timeout": { type: "string", default: String(DEFAULT_ELEMENT_TIMEOUT_MS) },
+      url: { type: "string", multiple: true },
       scale: { type: "string", default: String(DEFAULT_SCALE) },
       shot: { type: "string" },
       headed: { type: "boolean", default: false },
@@ -84,16 +87,26 @@ export const parse = (argv: string[]): Request | UsageError => {
   }
   const delay = parseNonNegativeNumber("delay", values.delay as string);
   const timeout = parsePositiveNumber("timeout", values.timeout as string);
+  const elementTimeout = parsePositiveNumber("element-timeout", values["element-timeout"] as string);
   const scale = parsePositiveNumber("scale", values.scale as string);
 
-  const errors = [target, state, wait, threshold, delay, timeout, scale].filter(isUsageError);
+  const errors = [target, state, wait, threshold, delay, timeout, elementTimeout, scale].filter(isUsageError);
+
+  const urls: string[] = [];
+  if (positionals[0]) {
+    urls.push(positionals[0]);
+  }
+  const urlFlags = (values.url as string[] | undefined) || [];
+  for (const flagged of urlFlags) {
+    urls.push(flagged);
+  }
 
   let outcome: Request | UsageError;
   if (errors.length > 0) {
     outcome = errors[0];
   } else {
     outcome = {
-      url: positionals[0] || "",
+      urls: urls,
       selectors: (values.selector as string[] | undefined) || [],
       target: target as Request["target"],
       state: state as Request["state"],
@@ -104,6 +117,7 @@ export const parse = (argv: string[]): Request | UsageError => {
       wait: wait as Request["wait"],
       delay: delay as number,
       timeout: timeout as number,
+      elementTimeout: elementTimeout as number,
       scale: scale as number,
       shot: values.shot,
       headed: values.headed as boolean,

@@ -13,3 +13,4 @@ verdicts/
 *.png
 *.storageState.json
 cookies.json
+bin/

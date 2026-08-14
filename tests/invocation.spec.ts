@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { parse } from "../src/invocation/parse";
-import type { UsageError } from "../src/invocation/request";
+import type { Request, UsageError } from "../src/invocation/request";
 
 const BASE_ARGS = ["http://example.test", "--selector", ".cta"];
 
@@ -27,5 +27,40 @@ describe("parse accepts a well-formed request", () => {
   it("returns a Request, not a UsageError", () => {
     const result = parse([...BASE_ARGS, "--threshold", "4.5"]);
     expect(result.kind).not.toBe("usage-error");
+  });
+});
+
+describe("parse element timeout", () => {
+  it("defaults to 10000 ms", () => {
+    const result = parse(BASE_ARGS) as Request;
+    expect(result.elementTimeout).toBe(10000);
+  });
+
+  it("accepts an explicit value", () => {
+    const result = parse([...BASE_ARGS, "--element-timeout", "500"]) as Request;
+    expect(result.elementTimeout).toBe(500);
+  });
+
+  it("rejects a non-numeric value", () => {
+    const result = parse([...BASE_ARGS, "--element-timeout", "soon"]) as UsageError;
+    expect(result.kind).toBe("usage-error");
+    expect(result.value).toBe("soon");
+  });
+});
+
+describe("parse urls", () => {
+  it("keeps the single positional url", () => {
+    const result = parse(BASE_ARGS) as Request;
+    expect(result.urls).toEqual(["http://example.test"]);
+  });
+
+  it("collects repeated --url flags after the positional", () => {
+    const result = parse([...BASE_ARGS, "--url", "http://a.test", "--url", "http://b.test"]) as Request;
+    expect(result.urls).toEqual(["http://example.test", "http://a.test", "http://b.test"]);
+  });
+
+  it("works with no positional at all", () => {
+    const result = parse(["--selector", ".cta", "--url", "http://a.test"]) as Request;
+    expect(result.urls).toEqual(["http://a.test"]);
   });
 });

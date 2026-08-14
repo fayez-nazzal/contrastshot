@@ -12,6 +12,7 @@ export type MeasureOptions = {
   wait: string;
   delay: number;
   timeout: number;
+  elementTimeout?: number;
   scale: number;
   headed: boolean;
 };

@@ -1,6 +1,11 @@
 import { extract } from "../occlusion/extract";
 import type { ElementMeasurement, ElementProbe, MeasureOptions, MeasureResult } from "./probe";
 
+export type BatchEntry = {
+  url: string;
+  result: MeasureResult;
+};
+
 const measureElement = async (probe: ElementProbe, selector: string, options: MeasureOptions): Promise<ElementMeasurement> => {
   const result: ElementMeasurement = {
     selector,
@@ -42,9 +47,9 @@ const measureElement = async (probe: ElementProbe, selector: string, options: Me
   return result;
 };
 
-export const run = async (probe: ElementProbe, options: MeasureOptions): Promise<MeasureResult> => {
+const measure = async (probe: ElementProbe, options: MeasureOptions): Promise<MeasureResult> => {
   const result: MeasureResult = { status: "not-found", detail: "", elements: [] };
-  try {
+  {
     const opened = await probe.open(options);
     if (!opened.ok) {
       result.status = "auth-rejected";
@@ -76,8 +81,29 @@ export const run = async (probe: ElementProbe, options: MeasureOptions): Promise
         }).join(" | ");
       }
     }
+  }
+  return result;
+};
+
+export const run = async (probe: ElementProbe, options: MeasureOptions): Promise<MeasureResult> => {
+  let result: MeasureResult;
+  try {
+    result = await measure(probe, options);
   } finally {
     await probe.close();
   }
   return result;
+};
+
+export const runBatch = async (probe: ElementProbe, options: MeasureOptions, urls: string[]): Promise<BatchEntry[]> => {
+  const entries: BatchEntry[] = [];
+  try {
+    for (const url of urls) {
+      const result = await measure(probe, { ...options, url });
+      entries.push({ url, result });
+    }
+  } finally {
+    await probe.close();
+  }
+  return entries;
 };

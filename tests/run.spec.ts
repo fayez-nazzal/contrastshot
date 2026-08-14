@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
-import { run } from "../src/measurement/run";
+import { run, runBatch } from "../src/measurement/run";
 import type { ElementProbe, LocateOutcome, MeasureOptions, OpenOutcome, ProbeElement } from "../src/measurement/probe";
 import type { Bitmap } from "../src/occlusion/bitmap";
 import { hexToRgb } from "../src/contrast/color";
@@ -134,5 +134,30 @@ describe("structural: measurement/run.ts owns no state apply/release call", () =
     const source = readFileSync(new URL("../src/measurement/run.ts", import.meta.url), "utf8");
     expect(source).not.toContain("applyState(");
     expect(source).not.toContain("releaseState(");
+  });
+});
+
+describe("runBatch", () => {
+  it("measures every url and closes the probe once", async () => {
+    let opens = 0;
+    let closes = 0;
+    const seen: string[] = [];
+    const probe = makeFakeProbe({
+      open: async (options) => {
+        opens++;
+        seen.push(options.url);
+        return { ok: true };
+      },
+      close: async () => {
+        closes++;
+      },
+    });
+    const results = await runBatch(probe, baseOptions, ["http://a.test", "http://b.test"]);
+    expect(results).toHaveLength(2);
+    expect(results[0].url).toBe("http://a.test");
+    expect(results[1].result.status).toBe("measured");
+    expect(seen).toEqual(["http://a.test", "http://b.test"]);
+    expect(opens).toBe(2);
+    expect(closes).toBe(1);
   });
 });

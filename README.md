@@ -18,11 +18,18 @@ truly paints behind it. The ratio is plain WCAG math on those pixels.
 ```bash
 bun install
 bunx playwright install chromium
+bun run build
 bun link
 ```
 
-`bun link` puts a `contrastshot` command on your `PATH`. You can skip it and run
-`bun run src/cli.ts` instead.
+The `contrastshot` command points at `bin/contrastshot`, which is build output and is not in git.
+A fresh clone must run `bun run build` before `bun link`.
+
+You can skip both steps and run the source directly.
+
+```bash
+bun run src/cli.ts <url> --selector "<css>"
+```
 
 ## Use
 
@@ -32,10 +39,16 @@ Measure one element.
 contrastshot https://example.com --selector "nav a.brand"
 ```
 
-Measure several elements at once. The run passes only when every element passes.
+Measure several elements at once. The page loads once and every selector is measured on it.
 
 ```bash
 contrastshot https://example.com --selector "h1" --selector "footer p"
+```
+
+Measure several pages in one browser launch. Each page prints its own JSON envelope.
+
+```bash
+contrastshot https://example.com --url https://example.com/pricing --selector "h1"
 ```
 
 Measure an icon against the 3:1 line.
@@ -56,9 +69,10 @@ Save evidence.
 contrastshot https://example.com --selector "h1" --shot out/heading.png
 ```
 
-`--shot` writes a PNG with the sampled pixels tinted, plus a `.json` sidecar holding the full
-measurement and the element identity. The measurement itself is always printed as one JSON
-envelope on stdout; human-readable prose always goes to stderr.
+`--shot` writes one PNG per measured element with the sampled pixels tinted, plus one `.json`
+sidecar holding every element report. Extra elements get the suffix `-2`, `-3` and so on. Extra
+pages get the suffix `-u2`, `-u3` and so on. Every written file is listed in the `artifacts` array
+of the envelope.
 
 ## Pages behind a login
 
@@ -70,9 +84,10 @@ contrastshot https://example.com/account --selector "h1" --cookies ./storage-sta
 
 Exit code `5` means the page rejected the session.
 
-## Options
+## Flags
 
 - `--selector <css>` element to measure. Repeatable. At least one is required.
+- `--url <url>` extra page to measure with the same selectors. Repeatable.
 - `--target <mode>` one of `auto`, `text`, `icon`, `border`. Default `auto`.
 - `--state <mode>` one of `hover`, `focus`, `active`.
 - `--rule <axe-rule-id>` sets the threshold from a known axe rule.
@@ -82,9 +97,11 @@ Exit code `5` means the page rejected the session.
 - `--wait <event>` one of `load`, `domcontentloaded`, `networkidle`. Default `load`.
 - `--delay <ms>` extra settle time after the script. Default `0`.
 - `--timeout <ms>` navigation timeout. Default `30000`.
+- `--element-timeout <ms>` how long to wait for each selector. Default `10000`.
 - `--scale <n>` device scale factor. Default `2`.
 - `--shot <path>` evidence PNG plus a `.json` sidecar.
 - `--headed` run a visible browser. Never blocks on a person, so it cannot hang an agent.
+- `-h`, `--help` print the help text.
 
 Every number and enum flag is validated before the browser is touched. A bad value comes back as
 exit code `2` naming the offending flag and value, never a silent `NaN`.
@@ -94,20 +111,95 @@ exit code `2` naming the offending flag and value, never a silent `NaN`.
 - `0` every element passes and every measurement is trusted.
 - `1` an element fails.
 - `2` a flag was missing or invalid.
-- `3` an element was measured but not trusted: the pixel and DOM engines disagreed, the mask fell
+- `3` an element was measured but not trusted. The pixel and DOM engines disagreed, the mask fell
   back to the unfiltered raw diff, the target was ambiguous, or the foreground was a raster image.
-  A crosscheck that could not run at all (for example a background-image in the ancestor chain)
+  A crosscheck that could not run at all, for example a background-image in the ancestor chain,
   is not a trust failure by itself.
 - `4` no element could be measured.
 - `5` authentication was rejected.
 - `6` a tool or environment error, never the measurement itself.
 
-Worst status wins when several elements are measured together: `6 > 5 > 4 > 3 > 1 > 0`.
+Worst status wins across the elements of one page. The order is `6 > 5 > 4 > 3 > 1 > 0`.
+Across several pages the exit code is the first non-zero one.
+
+## JSON shape
+
+One envelope goes to stdout per page. Human-readable prose goes to stderr. This is a real run
+against a local fixture, trimmed for length.
+
+```json
+{
+  "tool": "contrastshot",
+  "version": "0.1.0",
+  "schema": 1,
+  "status": "pass",
+  "exitCode": 0,
+  "reason": null,
+  "provenance": {
+    "argv": ["file:///.../flat.html", "--selector", ".cta", "--shot", "/tmp/out.png"],
+    "startedAt": "2026-08-14T18:18:22.597Z",
+    "durationMs": 1039,
+    "browser": "chromium",
+    "viewport": { "width": 1440, "height": 900 },
+    "deviceScaleFactor": 2,
+    "platform": "darwin"
+  },
+  "artifacts": [
+    { "kind": "shot", "path": "/tmp/out.png", "bytes": 19590, "sha256": "5d359d92..." },
+    { "kind": "sidecar", "path": "/tmp/out.json", "bytes": 770, "sha256": "f39b2181..." }
+  ],
+  "result": {
+    "url": "file:///.../flat.html",
+    "state": null,
+    "threshold": 4.5,
+    "elements": [
+      {
+        "selector": ".cta",
+        "status": "measured",
+        "detail": null,
+        "target": "text",
+        "element": {
+          "outerHtml": "<span class=\"cta\">Solid black on solid white</span>",
+          "role": "span",
+          "name": "Solid black on solid white",
+          "box": { "x": 0, "y": 0, "width": 438, "height": 117 },
+          "finalUrl": "file:///.../flat.html"
+        },
+        "fg": "#000000",
+        "bg": "#ffffff",
+        "ratio": { "dominant": 21, "worst": 21 },
+        "pass": true,
+        "trusted": true,
+        "trustReason": null,
+        "samples": 9203,
+        "shot": "/tmp/out.png"
+      }
+    ]
+  }
+}
+```
+
+Field notes.
+
+- `reason` is `null` on a pass. Otherwise it carries a `code`, a `message` and a `subject`.
+- `artifacts` is empty unless `--shot` was given.
+- `ratio.dominant` is the ratio of the most common color pair. `ratio.worst` is the worst pair.
+- `trusted` is `false` when the measurement cannot be relied on. `trustReason` says why.
+
+## Design notes
+
+- The pixel engine is the source of truth. The DOM colors are only a crosscheck.
+- Animations, transitions and the caret are frozen before any shot, so two shots line up.
+- All pages in one run share a single browser launch and a single context.
+- The tool never blocks on a person, so it cannot hang an agent.
+- Source layout: `src/invocation` parses flags, `src/page` drives Chromium, `src/occlusion` builds
+  the pixel mask, `src/contrast` does the WCAG math, `src/verdict` decides pass and trust,
+  `src/evidence` writes PNG and sidecar files, `src/result` builds the envelope and the exit code.
 
 ## Tests
 
 ```bash
-bun test           # pure logic, no browser, no network
+bun test              # pure logic, no browser, no network
 bun run test:browser  # the same pipeline against real Chromium fixture pages
 ```
 

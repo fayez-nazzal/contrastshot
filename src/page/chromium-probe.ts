@@ -16,6 +16,7 @@ const FREEZE_STYLE = `*, *::before, *::after {
   caret-color: transparent !important;
 }`;
 
+const DEFAULT_ELEMENT_TIMEOUT_MS = 10000;
 const STABLE_ATTEMPTS = 12;
 const STABLE_INTERVAL_MS = 150;
 
@@ -103,6 +104,7 @@ export const chromiumProbe = (): ElementProbe => {
   let browser: Browser | null = null;
   let context: BrowserContext | null = null;
   let page: Page | null = null;
+  let elementTimeout = DEFAULT_ELEMENT_TIMEOUT_MS;
 
   const requirePage = (): Page => {
     if (!page) {
@@ -112,15 +114,25 @@ export const chromiumProbe = (): ElementProbe => {
   };
 
   const open = async (options: MeasureOptions): Promise<OpenOutcome> => {
-    browser = await launchBrowser(options.headed);
-    const contextOptions: Record<string, unknown> = {
-      viewport: { width: 1440, height: 900 },
-      deviceScaleFactor: options.scale,
-    };
-    if (options.cookies) {
-      contextOptions.storageState = options.cookies;
+    if (options.elementTimeout !== undefined) {
+      elementTimeout = options.elementTimeout;
     }
-    context = await browser.newContext(contextOptions);
+    if (!browser) {
+      browser = await launchBrowser(options.headed);
+    }
+    if (!context) {
+      const contextOptions: Record<string, unknown> = {
+        viewport: { width: 1440, height: 900 },
+        deviceScaleFactor: options.scale,
+      };
+      if (options.cookies) {
+        contextOptions.storageState = options.cookies;
+      }
+      context = await browser.newContext(contextOptions);
+    }
+    if (page) {
+      await page.close();
+    }
     page = await context.newPage();
     await page.goto(options.url, { waitUntil: options.wait as "load", timeout: options.timeout });
     if (options.script) {
@@ -138,11 +150,11 @@ export const chromiumProbe = (): ElementProbe => {
     const locator = activePage.locator(selector).first();
     let found = true;
     try {
-      await locator.waitFor({ state: "visible", timeout: 10000 });
+      await locator.waitFor({ state: "visible", timeout: elementTimeout });
     } catch {
       found = false;
     }
-    let outcome: LocateOutcome = { found: false, detail: `no visible element for selector after 10s at ${activePage.url()}` };
+    let outcome: LocateOutcome = { found: false, detail: `no visible element for selector after ${elementTimeout}ms at ${activePage.url()}` };
     if (found) {
       await locator.scrollIntoViewIfNeeded();
       outcome = { found: true, element: locator };

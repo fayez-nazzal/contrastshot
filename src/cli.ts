@@ -4,14 +4,14 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { parse } from "./invocation/parse";
 import { thresholdForRule } from "./contrast/threshold";
-import { run } from "./measurement/run";
+import { runBatch } from "./measurement/run";
 import { chromiumProbe } from "./page/chromium-probe";
-import { evidencePaths } from "./evidence/paths";
-import { tint } from "./evidence/tint";
+import { stripPngExtension } from "./evidence/paths";
+import { writeShots } from "./evidence/shots";
 import { fsArtifactWriter } from "./evidence/write";
 import { buildReport } from "./result/report";
 import { buildEnvelope } from "./result/envelope";
-import type { Provenance, Reason } from "./result/envelope";
+import type { Artifact, Provenance, Reason } from "./result/envelope";
 import { emit } from "./result/emit";
 import { statusToExitCode } from "./result/exit-codes";
 import type { Status } from "./result/exit-codes";
@@ -23,6 +23,7 @@ const HELP = `contrastshot 0.1.0 — measure the real rendered contrast of eleme
 
 USAGE
   contrastshot <url> --selector "<css>" [--selector "<css>"]... [options]
+  contrastshot <url> --url <url>... --selector "<css>" [options]
 
   Loads the page once, then measures every given selector with an occlusion
   diff on real pixels: one shot with the foreground visible, one with only
@@ -50,6 +51,10 @@ OPTIONS
   --wait <event>        load | domcontentloaded | networkidle (default load)
   --delay <ms>          extra settle after script (default 0)
   --timeout <ms>        navigation timeout (default 30000)
+  --element-timeout <ms>  how long to wait for each selector (default 10000)
+  --url <url>           extra page to measure with the same selectors
+                        (repeatable). Every page shares one browser launch
+                        and gets its own JSON envelope
   --scale <n>           deviceScaleFactor (default 2)
   --shot <path>         evidence PNG per element (suffix -2, -3... when
                         several), sampled pixels tinted, plus a .json
@@ -58,7 +63,9 @@ OPTIONS
   --headed              visible browser
   -h, --help            this help
 
-One JSON envelope always goes to stdout; human-readable prose always goes
+One JSON envelope per page always goes to stdout; with several pages the
+exit code is the first non-zero one. The written evidence files are listed
+in the envelope "artifacts" array; human-readable prose always goes
 to stderr.
 
 EXIT CODES
@@ -81,29 +88,21 @@ const expandHome = (path: string) => {
   return result;
 };
 
-const emitEnvelope = (status: Status, reason: Reason | null, provenance: Provenance, result: unknown) => {
-  const envelope = buildEnvelope({ tool: TOOL, version: VERSION, status, reason, provenance, artifacts: [], result });
+const emitEnvelope = (status: Status, reason: Reason | null, provenance: Provenance, result: unknown, artifacts: Artifact[]) => {
+  const envelope = buildEnvelope({ tool: TOOL, version: VERSION, status, reason, provenance, artifacts, result });
   emit(envelope, streams);
-  process.exitCode = envelope.exitCode;
+  if (!process.exitCode) {
+    process.exitCode = envelope.exitCode;
+  }
 };
 
-const writeShots = async (elements: Awaited<ReturnType<typeof run>>["elements"], elementReports: ReturnType<typeof buildReport>["elementReports"], shotFlag: string | undefined) => {
-  if (!shotFlag) {
-    return;
+const shotBase = (shotFlag: string, urlIndex: number) => {
+  const base = stripPngExtension(resolve(expandHome(shotFlag)));
+  let result = base;
+  if (urlIndex > 0) {
+    result = `${base}-u${urlIndex + 1}`;
   }
-  const writer = fsArtifactWriter();
-  let index = 0;
-  for (let position = 0; position < elements.length; position++) {
-    index++;
-    const entry = elements[position];
-    if ("measured" === entry.status && entry.visibleShot && entry.mask) {
-      const paths = evidencePaths(resolve(expandHome(shotFlag)), index);
-      await writer.write(paths.pngPath, tint(entry.visibleShot, entry.mask));
-      elementReports[position].shot = paths.pngPath;
-    }
-  }
-  const sidecar = evidencePaths(resolve(expandHome(shotFlag)), 1).sidecarPath;
-  await writer.write(sidecar, Buffer.from(JSON.stringify(elementReports, null, 2)));
+  return result;
 };
 
 const main = async () => {
@@ -121,7 +120,7 @@ const main = async () => {
   };
 
   if ("usage-error" === request.kind) {
-    emitEnvelope("usage", { code: "usage-error", message: request.message, subject: request.flag }, baseProvenance, null);
+    emitEnvelope("usage", { code: "usage-error", message: request.message, subject: request.flag }, baseProvenance, null, []);
     return;
   }
   if (request.help) {
@@ -129,8 +128,8 @@ const main = async () => {
     process.exitCode = statusToExitCode("pass");
     return;
   }
-  if (!request.url || request.selectors.length === 0) {
-    emitEnvelope("usage", { code: "usage-error", message: "<url> and at least one --selector are required, see --help", subject: null }, baseProvenance, null);
+  if (request.urls.length === 0 || request.selectors.length === 0) {
+    emitEnvelope("usage", { code: "usage-error", message: "<url> and at least one --selector are required, see --help", subject: null }, baseProvenance, null, []);
     return;
   }
 
@@ -143,8 +142,8 @@ const main = async () => {
     cookies = resolve(expandHome(request.cookies));
   }
 
-  const result = await run(chromiumProbe(), {
-    url: request.url,
+  const entries = await runBatch(chromiumProbe(), {
+    url: request.urls[0],
     selectors: request.selectors,
     target: request.target,
     state: request.state,
@@ -153,29 +152,35 @@ const main = async () => {
     wait: request.wait,
     delay: request.delay,
     timeout: request.timeout,
+    elementTimeout: request.elementTimeout,
     scale: request.scale,
     headed: request.headed,
-  });
+  }, request.urls);
 
   const provenance: Provenance = { ...baseProvenance, durationMs: Date.now() - started, browser: "chromium", viewport: { width: 1440, height: 900 }, deviceScaleFactor: request.scale };
 
-  if ("auth-rejected" === result.status) {
-    emitEnvelope("auth", { code: "auth-rejected", message: result.detail, subject: request.url }, provenance, null);
-    return;
+  for (let index = 0; index < entries.length; index++) {
+    const { url, result } = entries[index];
+    if ("auth-rejected" === result.status) {
+      emitEnvelope("auth", { code: "auth-rejected", message: result.detail, subject: url }, provenance, null, []);
+    } else if ("measured" !== result.status) {
+      emitEnvelope("unmeasurable", { code: "unmeasurable", message: result.detail, subject: url }, provenance, null, []);
+    } else {
+      const { elementReports, overallStatus } = buildReport(result.elements, threshold);
+      let artifacts: Artifact[] = [];
+      if (request.shot) {
+        const subjects = result.elements.map((entry) => {
+          return { measured: "measured" === entry.status, visibleShot: entry.visibleShot, mask: entry.mask };
+        });
+        artifacts = await writeShots(fsArtifactWriter(), shotBase(request.shot, index), subjects, elementReports);
+      }
+      let reason: Reason | null = null;
+      if ("pass" !== overallStatus) {
+        reason = { code: overallStatus, message: `overall status ${overallStatus}`, subject: url };
+      }
+      emitEnvelope(overallStatus, reason, provenance, { url, state: request.state || null, threshold, elements: elementReports }, artifacts);
+    }
   }
-  if ("measured" !== result.status) {
-    emitEnvelope("unmeasurable", { code: "unmeasurable", message: result.detail, subject: request.url }, provenance, null);
-    return;
-  }
-
-  const { elementReports, overallStatus } = buildReport(result.elements, threshold);
-  await writeShots(result.elements, elementReports, request.shot);
-
-  let reason: Reason | null = null;
-  if ("pass" !== overallStatus) {
-    reason = { code: overallStatus, message: `overall status ${overallStatus}`, subject: request.url };
-  }
-  emitEnvelope(overallStatus, reason, provenance, { url: request.url, state: request.state || null, threshold, elements: elementReports });
 };
 
 await main();

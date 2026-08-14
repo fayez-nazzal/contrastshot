@@ -4,13 +4,15 @@
   "description": "Measure the real rendered contrast ratio of an element against its true visual backdrop.",
   "type": "module",
   "bin": {
-    "contrastshot": "src/cli.ts"
+    "contrastshot": "bin/contrastshot"
   },
   "files": [
-    "src"
+    "src",
+    "bin"
   ],
   "scripts": {
     "start": "bun run src/cli.ts",
+    "build": "bun build --compile --external chromium-bidi ./src/cli.ts --outfile bin/contrastshot",
     "test": "bun test",
     "test:browser": "bun test ./tests-browser/pipeline.browser.ts"
   },

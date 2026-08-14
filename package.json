@@ -11,7 +11,8 @@
   ],
   "scripts": {
     "start": "bun run src/cli.ts",
-    "test": "bun test"
+    "test": "bun test",
+    "test:browser": "bun test ./tests-browser/pipeline.browser.ts"
   },
   "dependencies": {
     "playwright": "^1.61.0",

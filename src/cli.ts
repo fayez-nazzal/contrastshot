@@ -9,10 +9,15 @@ import { chromiumProbe } from "./page/chromium-probe";
 import { evidencePaths } from "./evidence/paths";
 import { tint } from "./evidence/tint";
 import { fsArtifactWriter } from "./evidence/write";
-import { crossCheck, trust } from "./verdict/trust";
-import { verdict, worstStatus } from "./verdict/verdict";
+import { buildReport } from "./result/report";
+import { buildEnvelope } from "./result/envelope";
+import type { Provenance, Reason } from "./result/envelope";
+import { emit } from "./result/emit";
 import { statusToExitCode } from "./result/exit-codes";
 import type { Status } from "./result/exit-codes";
+
+const TOOL = "contrastshot";
+const VERSION = "0.1.0";
 
 const HELP = `contrastshot 0.1.0 — measure the real rendered contrast of elements
 
@@ -26,7 +31,7 @@ USAGE
   painted it. The ratio is plain WCAG math. No model, no guessing.
 
   Repeat --selector for issues that name several elements: the overall
-  verdict passes only when EVERY measured element passes.
+  verdict passes only when EVERY measured element is trusted and passes.
 
 OPTIONS
   --selector <css>      element to measure (repeatable, at least one).
@@ -50,12 +55,23 @@ OPTIONS
                         several), sampled pixels tinted, plus a .json
                         sidecar with the full measurement and element
                         identity (outerHTML, role, name, box, final URL)
-  --json                print the measurement as JSON on stdout
   --headed              visible browser
   -h, --help            this help
 
+One JSON envelope always goes to stdout; human-readable prose always goes
+to stderr.
+
 EXIT CODES
   0 pass · 1 fail · 2 usage · 3 untrusted · 4 unmeasurable · 5 auth · 6 tool`;
+
+const streams = {
+  out: (text: string) => {
+    console.log(text);
+  },
+  err: (text: string) => {
+    console.error(text);
+  },
+};
 
 const expandHome = (path: string) => {
   let result = path;
@@ -65,12 +81,47 @@ const expandHome = (path: string) => {
   return result;
 };
 
+const emitEnvelope = (status: Status, reason: Reason | null, provenance: Provenance, result: unknown) => {
+  const envelope = buildEnvelope({ tool: TOOL, version: VERSION, status, reason, provenance, artifacts: [], result });
+  emit(envelope, streams);
+  process.exitCode = envelope.exitCode;
+};
+
+const writeShots = async (elements: Awaited<ReturnType<typeof run>>["elements"], elementReports: ReturnType<typeof buildReport>["elementReports"], shotFlag: string | undefined) => {
+  if (!shotFlag) {
+    return;
+  }
+  const writer = fsArtifactWriter();
+  let index = 0;
+  for (let position = 0; position < elements.length; position++) {
+    index++;
+    const entry = elements[position];
+    if ("measured" === entry.status && entry.visibleShot && entry.mask) {
+      const paths = evidencePaths(resolve(expandHome(shotFlag)), index);
+      await writer.write(paths.pngPath, tint(entry.visibleShot, entry.mask));
+      elementReports[position].shot = paths.pngPath;
+    }
+  }
+  const sidecar = evidencePaths(resolve(expandHome(shotFlag)), 1).sidecarPath;
+  await writer.write(sidecar, Buffer.from(JSON.stringify(elementReports, null, 2)));
+};
+
 const main = async () => {
+  const startedAt = new Date().toISOString();
+  const started = Date.now();
   const request = parse(process.argv.slice(2));
+  const baseProvenance: Provenance = {
+    argv: process.argv.slice(2),
+    startedAt,
+    durationMs: 0,
+    browser: null,
+    viewport: null,
+    deviceScaleFactor: null,
+    platform: process.platform,
+  };
 
   if ("usage-error" === request.kind) {
-    console.error(`contrastshot: ${request.message}`);
-    process.exitCode = statusToExitCode("usage");
+    emitEnvelope("usage", { code: "usage-error", message: request.message, subject: request.flag }, baseProvenance, null);
     return;
   }
   if (request.help) {
@@ -79,8 +130,7 @@ const main = async () => {
     return;
   }
   if (!request.url || request.selectors.length === 0) {
-    console.error("contrastshot: <url> and at least one --selector are required, see --help");
-    process.exitCode = statusToExitCode("usage");
+    emitEnvelope("usage", { code: "usage-error", message: "<url> and at least one --selector are required, see --help", subject: null }, baseProvenance, null);
     return;
   }
 
@@ -88,7 +138,6 @@ const main = async () => {
   if (request.threshold !== undefined) {
     threshold = request.threshold;
   }
-
   let cookies: string | undefined;
   if (request.cookies) {
     cookies = resolve(expandHome(request.cookies));
@@ -108,114 +157,25 @@ const main = async () => {
     headed: request.headed,
   });
 
+  const provenance: Provenance = { ...baseProvenance, durationMs: Date.now() - started, browser: "chromium", viewport: { width: 1440, height: 900 }, deviceScaleFactor: request.scale };
+
   if ("auth-rejected" === result.status) {
-    console.error(`contrastshot: ${result.detail}`);
-    process.exitCode = statusToExitCode("auth");
+    emitEnvelope("auth", { code: "auth-rejected", message: result.detail, subject: request.url }, provenance, null);
     return;
   }
   if ("measured" !== result.status) {
-    console.error(`contrastshot: ${result.detail}`);
-    process.exitCode = statusToExitCode("unmeasurable");
+    emitEnvelope("unmeasurable", { code: "unmeasurable", message: result.detail, subject: request.url }, provenance, null);
     return;
   }
 
-  const writer = fsArtifactWriter();
-  const elementReports = [];
-  const elementStatuses: Status[] = [];
-  let index = 0;
-  for (const entry of result.elements) {
-    index++;
-    if ("measured" !== entry.status) {
-      elementStatuses.push("unmeasurable");
-      elementReports.push({
-        selector: entry.selector,
-        status: entry.status,
-        detail: entry.detail,
-      });
-      continue;
-    }
-    const pixel = entry.pixel!;
-    const dom = entry.dom!;
-    const { engineDom, agree } = crossCheck(pixel, dom);
-    const elementTrust = trust({
-      agree,
-      maskSource: entry.maskSource || "eroded",
-      stablePixels: true,
-      targetAmbiguous: false,
-      domUnreliableReason: dom.reason,
-    });
-    const dominant = Math.round(pixel.dominantRatio * 100) / 100;
-    const worst = Math.round(pixel.worstRatio * 100) / 100;
-    const elementVerdict = verdict(dominant, threshold, elementTrust);
-    elementStatuses.push(elementVerdict.status);
-    let shotPath: string | null = null;
-    if (request.shot && entry.visibleShot && entry.mask) {
-      const paths = evidencePaths(resolve(expandHome(request.shot)), index);
-      shotPath = paths.pngPath;
-      await writer.write(paths.pngPath, tint(entry.visibleShot, entry.mask));
-    }
-    let domRounded: number | null = null;
-    if (engineDom !== null) {
-      domRounded = Math.round(engineDom * 100) / 100;
-    }
-    elementReports.push({
-      selector: entry.selector,
-      status: entry.status,
-      target: entry.target,
-      element: entry.element,
-      fg: pixel.dominantFg,
-      bg: pixel.dominantBg,
-      ratio: { dominant, worst },
-      pass: elementVerdict.pass,
-      trusted: elementVerdict.trusted,
-      trustReason: elementVerdict.reason,
-      engines: {
-        pixel: dominant,
-        dom: domRounded,
-        agree,
-        domDetail: dom,
-      },
-      samples: pixel.sampleCount,
-      needsReview: false === agree,
-      shot: shotPath,
-    });
+  const { elementReports, overallStatus } = buildReport(result.elements, threshold);
+  await writeShots(result.elements, elementReports, request.shot);
+
+  let reason: Reason | null = null;
+  if ("pass" !== overallStatus) {
+    reason = { code: overallStatus, message: `overall status ${overallStatus}`, subject: request.url };
   }
-
-  const overallStatus = worstStatus(elementStatuses);
-  const report = {
-    url: request.url,
-    state: request.state || null,
-    threshold,
-    pass: "pass" === overallStatus,
-    status: overallStatus,
-    elements: elementReports,
-  };
-
-  if (request.shot) {
-    const sidecar = evidencePaths(resolve(expandHome(request.shot)), 1).sidecarPath;
-    await writer.write(sidecar, Buffer.from(JSON.stringify(report, null, 2)));
-  }
-
-  if (request.json) {
-    console.log(JSON.stringify(report, null, 2));
-  } else {
-    for (const entry of elementReports) {
-      if ("measured" !== entry.status) {
-        console.log(`UNMEASURED ${entry.selector} — ${entry.detail}`);
-      } else {
-        let line = "FAIL";
-        if (entry.pass) {
-          line = "PASS";
-        }
-        console.log(`${line} ${entry.ratio!.dominant}:1 (needs ${threshold}:1) ${entry.fg} on ${entry.bg}, worst ${entry.ratio!.worst}:1, ${entry.samples}px, target ${entry.target} — ${entry.selector}`);
-        if (!entry.trusted) {
-          console.log(`  untrusted: ${entry.trustReason}`);
-        }
-      }
-    }
-  }
-
-  process.exitCode = statusToExitCode(overallStatus);
+  emitEnvelope(overallStatus, reason, provenance, { url: request.url, state: request.state || null, threshold, elements: elementReports });
 };
 
 await main();

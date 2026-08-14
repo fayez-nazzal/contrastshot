@@ -27,7 +27,6 @@ export type Request = {
   timeout: number;
   scale: number;
   shot: string | undefined;
-  json: boolean;
   headed: boolean;
   help: boolean;
 };

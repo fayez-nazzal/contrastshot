@@ -50,14 +50,15 @@ Measure a focus ring.
 contrastshot https://example.com --selector "button.primary" --target border --state focus
 ```
 
-Save evidence and machine readable output.
+Save evidence.
 
 ```bash
-contrastshot https://example.com --selector "h1" --shot out/heading.png --json
+contrastshot https://example.com --selector "h1" --shot out/heading.png
 ```
 
 `--shot` writes a PNG with the sampled pixels tinted, plus a `.json` sidecar holding the full
-measurement and the element identity.
+measurement and the element identity. The measurement itself is always printed as one JSON
+envelope on stdout; human-readable prose always goes to stderr.
 
 ## Pages behind a login
 
@@ -67,12 +68,11 @@ Save a Playwright `storageState` file from an authenticated session, then pass i
 contrastshot https://example.com/account --selector "h1" --cookies ./storage-state.json
 ```
 
-Exit code `3` means the page rejected the session.
+Exit code `5` means the page rejected the session.
 
 ## Options
 
 - `--selector <css>` element to measure. Repeatable. At least one is required.
-- `--bg <css>` manual backdrop element instead of the measured backdrop pixels.
 - `--target <mode>` one of `auto`, `text`, `icon`, `border`. Default `auto`.
 - `--state <mode>` one of `hover`, `focus`, `active`.
 - `--rule <axe-rule-id>` sets the threshold from a known axe rule.
@@ -84,20 +84,31 @@ Exit code `3` means the page rejected the session.
 - `--timeout <ms>` navigation timeout. Default `30000`.
 - `--scale <n>` device scale factor. Default `2`.
 - `--shot <path>` evidence PNG plus a `.json` sidecar.
-- `--json` print the measurement as JSON.
-- `--headed` run a visible browser.
+- `--headed` run a visible browser. Never blocks on a person, so it cannot hang an agent.
+
+Every number and enum flag is validated before the browser is touched. A bad value comes back as
+exit code `2` naming the offending flag and value, never a silent `NaN`.
 
 ## Exit codes
 
-- `0` every element passes.
+- `0` every element passes and every measurement is trusted.
 - `1` an element fails.
-- `2` the measurement could not run.
-- `3` authentication was rejected.
+- `2` a flag was missing or invalid.
+- `3` an element was measured but not trusted: the pixel and DOM engines disagreed, the mask fell
+  back to the unfiltered raw diff, the target was ambiguous, or the foreground was a raster image.
+  A crosscheck that could not run at all (for example a background-image in the ancestor chain)
+  is not a trust failure by itself.
+- `4` no element could be measured.
+- `5` authentication was rejected.
+- `6` a tool or environment error, never the measurement itself.
+
+Worst status wins when several elements are measured together: `6 > 5 > 4 > 3 > 1 > 0`.
 
 ## Tests
 
 ```bash
-bun test
+bun test           # pure logic, no browser, no network
+bun run test:browser  # the same pipeline against real Chromium fixture pages
 ```
 
 ## License

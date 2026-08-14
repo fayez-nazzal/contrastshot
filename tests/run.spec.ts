@@ -60,9 +60,6 @@ const makeFakeProbe = (overrides: Partial<ElementProbe> = {}): ElementProbe => {
     shootPair: async () => {
       return { visible, hidden };
     },
-    sampleBackdrop: async () => {
-      return null;
-    },
     readColors: async () => {
       return { fgRaw: null, layers: [], sawImage: false, unreliable: false, reason: null };
     },

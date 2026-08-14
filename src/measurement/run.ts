@@ -1,8 +1,7 @@
 import { extract } from "../occlusion/extract";
-import type { Rgb } from "../contrast/color";
 import type { ElementMeasurement, ElementProbe, MeasureOptions, MeasureResult } from "./probe";
 
-const measureElement = async (probe: ElementProbe, selector: string, options: MeasureOptions, bgOverride: Rgb | null): Promise<ElementMeasurement> => {
+const measureElement = async (probe: ElementProbe, selector: string, options: MeasureOptions): Promise<ElementMeasurement> => {
   const result: ElementMeasurement = {
     selector,
     status: "not-found",
@@ -25,7 +24,7 @@ const measureElement = async (probe: ElementProbe, selector: string, options: Me
   const shot = await probe.withState(located.element, options.state, async () => {
     return await probe.shootPair(located.element, target);
   });
-  const extraction = extract(shot.visible, shot.hidden, bgOverride || undefined);
+  const extraction = extract(shot.visible, shot.hidden);
   if (!extraction.pixel) {
     result.status = "no-pixels";
     result.detail = "occlusion diff produced zero foreground pixels";
@@ -52,12 +51,8 @@ export const run = async (probe: ElementProbe, options: MeasureOptions): Promise
       result.detail = opened.detail;
       return result;
     }
-    let bgOverride: Rgb | null = null;
-    if (options.bgSelector) {
-      bgOverride = await probe.sampleBackdrop(options.bgSelector);
-    }
     for (const selector of options.selectors) {
-      const measurement = await measureElement(probe, selector, options, bgOverride);
+      const measurement = await measureElement(probe, selector, options);
       result.elements.push(measurement);
     }
     const measuredCount = result.elements.filter((entry) => {

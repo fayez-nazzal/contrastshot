@@ -1,11 +1,10 @@
 import type { Bitmap } from "../occlusion/bitmap";
-import type { Rgb, RgbaLayer } from "../contrast/color";
+import type { RgbaLayer } from "../contrast/color";
 import type { PairMeasurement } from "../occlusion/samples";
 
 export type MeasureOptions = {
   url: string;
   selectors: string[];
-  bgSelector?: string;
   target: string;
   state?: string;
   cookies?: string;
@@ -68,7 +67,6 @@ export type ElementProbe = {
   resolveTarget: (element: ProbeElement, requested: string) => Promise<string>;
   withState: <T>(element: ProbeElement, state: string | undefined, body: () => Promise<T>) => Promise<T>;
   shootPair: (element: ProbeElement, target: string) => Promise<{ visible: Bitmap; hidden: Bitmap }>;
-  sampleBackdrop: (bgSelector: string) => Promise<Rgb | null>;
   readColors: (element: ProbeElement, target: string) => Promise<RawDomColors>;
   identify: (element: ProbeElement) => Promise<ElementIdentity>;
   detectLoginForm: () => Promise<boolean>;

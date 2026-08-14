@@ -2,7 +2,6 @@ import { chromium } from "playwright";
 import type { Browser, BrowserContext, Locator, Page } from "playwright";
 import { decodeShot } from "../occlusion/bitmap";
 import type { Bitmap } from "../occlusion/bitmap";
-import { dominantColor } from "../occlusion/samples";
 import { withState } from "./element-state";
 import { applyTransparency, restoreTransparency } from "./occlude";
 import { domColors } from "./dom-colors";
@@ -178,25 +177,6 @@ export const chromiumProbe = (): ElementProbe => {
     return { visible: decodeShot(visibleBuffer), hidden: decodeShot(hiddenBuffer) };
   };
 
-  const sampleBackdrop = async (bgSelector: string): Promise<ReturnType<typeof dominantColor> | null> => {
-    const activePage = requirePage();
-    const bgLocator = activePage.locator(bgSelector).first();
-    const bgBox = await bgLocator.boundingBox();
-    let sampled: ReturnType<typeof dominantColor> | null = null;
-    if (bgBox) {
-      const viewport = activePage.viewportSize() as { width: number; height: number };
-      const bgClip = {
-        x: Math.max(0, bgBox.x),
-        y: Math.max(0, bgBox.y),
-        width: Math.min(bgBox.width, viewport.width),
-        height: Math.min(bgBox.height, viewport.height),
-      };
-      const bgBuffer = await activePage.screenshot({ clip: bgClip });
-      sampled = dominantColor(decodeShot(bgBuffer));
-    }
-    return sampled;
-  };
-
   const readColors = async (element: ProbeElement, target: string): Promise<RawDomColors> => {
     return await domColors(element as Locator, target);
   };
@@ -239,7 +219,6 @@ export const chromiumProbe = (): ElementProbe => {
     resolveTarget,
     withState: probeWithState,
     shootPair,
-    sampleBackdrop,
     readColors,
     identify,
     detectLoginForm,

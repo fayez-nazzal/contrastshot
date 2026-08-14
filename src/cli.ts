@@ -31,8 +31,6 @@ USAGE
 OPTIONS
   --selector <css>      element to measure (repeatable, at least one).
                         Full Playwright selector syntax is accepted
-  --bg <css>            manual backdrop override element. Default: the true
-                        backdrop pixels revealed by the occlusion diff
   --target <mode>       auto | text | icon | border (default auto). border
                         also strips outline and box-shadow, so it measures
                         focus rings and active-state chrome
@@ -99,7 +97,6 @@ const main = async () => {
   const result = await run(chromiumProbe(), {
     url: request.url,
     selectors: request.selectors,
-    bgSelector: request.bg,
     target: request.target,
     state: request.state,
     cookies,

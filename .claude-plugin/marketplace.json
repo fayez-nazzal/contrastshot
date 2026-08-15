@@ -1,0 +1,14 @@
+{
+  "name": "contrastshot-marketplace",
+  "owner": {
+    "name": "Fayez Nazzal",
+    "url": "https://github.com/fayez-nazzal"
+  },
+  "plugins": [
+    {
+      "name": "contrastshot",
+      "source": "./",
+      "description": "Measure the real rendered contrast ratio of an element against its true visual backdrop. A CLI tool built for AI coding agents."
+    }
+  ]
+}

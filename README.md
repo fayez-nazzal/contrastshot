@@ -8,6 +8,11 @@ takes two screenshots. The first has the foreground visible. The second has only
 transparent. The difference is the exact foreground pixel set, and the second shot holds whatever
 truly paints behind it. The ratio is plain WCAG math on those pixels.
 
+`contrastshot` is built to be called by an AI coding agent. Every run prints one JSON envelope per
+page on stdout, with a fixed exit-code table, an `artifacts` array of PNG and sidecar paths carrying
+`bytes` and `sha256`, and a `.json` sidecar holding every element report. See
+[`AGENTS.md`](AGENTS.md) for the recipes and the traps.
+
 ## Requirements
 
 - `bun` version 1.2 or newer.

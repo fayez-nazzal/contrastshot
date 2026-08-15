@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 
 import { homedir } from "node:os";
+import packageJson from "../package.json";
 import { resolve } from "node:path";
 import { parse } from "./invocation/parse";
 import { thresholdForRule } from "./contrast/threshold";
@@ -17,9 +18,9 @@ import { statusToExitCode } from "./result/exit-codes";
 import type { Status } from "./result/exit-codes";
 
 const TOOL = "contrastshot";
-const VERSION = "0.1.1";
+export const VERSION = packageJson.version;
 
-const HELP = `contrastshot 0.1.1 — measure the real rendered contrast of elements
+export const HELP = `contrastshot ${VERSION} — measure the real rendered contrast of elements
 
 USAGE
   contrastshot <url> --selector "<css>" [--selector "<css>"]... [options]

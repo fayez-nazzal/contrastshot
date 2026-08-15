@@ -1,5 +1,7 @@
 # contrastshot
 
+[![CI](https://github.com/fayez-nazzal/contrastshot/actions/workflows/ci.yml/badge.svg)](https://github.com/fayez-nazzal/contrastshot/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Measure the real rendered contrast ratio of an element against its true visual backdrop.
 
 Most contrast checkers read colors from the DOM. That breaks when a gradient, an image, an overlay
@@ -35,6 +37,51 @@ You can skip both steps and run the source directly.
 ```bash
 bun run src/cli.ts <url> --selector "<css>"
 ```
+
+## Use it with your AI agent
+
+`contrastshot` is built to be driven by an AI coding agent. The bundled skill teaches your agent when to reach for the tool and how to call it.
+
+One command sets it up.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/fayez-nazzal/contrastshot/main/scripts/install-skill.sh | bash
+```
+
+It asks which agents to set up. It defaults to Claude Code.
+
+For scripts and CI use the non-interactive form.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/fayez-nazzal/contrastshot/main/scripts/install-skill.sh | bash -s -- --agents claude -y
+```
+
+- `--agents` accepts `claude`, `codex`, `cursor`, `opencode`, `grok`, `antigravity` or `all`.
+- `--scope user` installs for every project instead of just this one.
+
+### Claude Code plugin
+
+Claude Code users can instead install the whole repo as a plugin.
+
+```sh
+/plugin marketplace add fayez-nazzal/contrastshot
+/plugin install contrastshot
+```
+
+### Where the skill lands
+
+Project scope paths.
+
+| Agent | Skill path |
+|---|---|
+| Claude Code | `.claude/skills/contrastshot/` |
+| OpenAI Codex CLI | `.agents/skills/contrastshot/` |
+| Cursor | `.cursor/skills/contrastshot/` |
+| opencode | `.opencode/skills/contrastshot/` |
+| xAI Grok CLI | `.grok/skills/contrastshot/` |
+| Google Antigravity | `.agents/skills/contrastshot/` |
+
+See [`AGENTS.md`](AGENTS.md) for the full recipes.
 
 ## Use
 
@@ -213,6 +260,10 @@ bun test              # pure logic, no browser, no network
 bun run test:browser  # the same pipeline against real Chromium fixture pages
 ```
 
+## Contributing
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
 ## License
 
-MIT. See `LICENSE`.
+MIT. See [`LICENSE`](LICENSE).

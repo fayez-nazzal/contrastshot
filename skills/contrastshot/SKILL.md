@@ -5,7 +5,7 @@ license: MIT
 compatibility: needs `bun` and Chromium installed via `bunx playwright install chromium`; drives a headless browser against a reachable URL
 metadata:
   author: Fayez Nazzal
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # contrastshot

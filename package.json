@@ -1,6 +1,6 @@
 {
   "name": "contrastshot",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Measure the real rendered contrast ratio of an element against its true visual backdrop. A CLI tool built for AI coding agents.",
   "keywords": [
     "ai-agents",
